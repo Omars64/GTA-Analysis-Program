@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.1 · 2026-12-03
+
+- Fix repeated report controls after asynchronous report and capability updates by giving sibling report components distinct keys.
+- Restrict weekly extraction to publisher article bodies and exclude embedded author, related-story, navigation and sidebar widgets.
+- Label reports created by the earlier extractor and keep the Python package version aligned with release version bumps.
+
 ## 3.2.0 · 2026-12-03
 
 - Approved responsive workspace with persistent navigation, screen-purpose help, and bounded pages for reports, vehicles, news, saved tasks, and garage lists.

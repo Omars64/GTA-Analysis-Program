@@ -160,6 +160,9 @@ try {
     if ($Bump) { Invoke-Native npm.cmd @('version', $Bump, '--no-git-tag-version', '--ignore-scripts') }
     $version = (Get-Content -LiteralPath 'package.json' -Raw | ConvertFrom-Json).version
     if ($version -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw 'Use a stable MAJOR.MINOR.PATCH version.' }
+    $metadataPath = Join-Path $Root 'backend/pyproject.toml'
+    $metadata = (Get-Content -LiteralPath $metadataPath -Raw) -replace '(?m)^version = "[^"]+"', ('version = "' + $version + '"')
+    [IO.File]::WriteAllText($metadataPath, $metadata, [Text.UTF8Encoding]::new($false))
     $major, $minor, $patch = $version.Split('.') | ForEach-Object { [int]$_ }
     if ($major -gt 2099 -or $minor -gt 999 -or $patch -gt 999) { throw 'Version exceeds the Android versionCode range.' }
     $versionCode = $major * 1000000 + $minor * 1000 + $patch

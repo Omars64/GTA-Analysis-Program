@@ -140,7 +140,7 @@ def advance(job_id, state, params, progress, cancel):
             "overall_confidence": round(sum(row["confidence"] for row in rows) / max(1, len(rows)), 3),
             "warnings": state["warnings"], "pdf_path": None, "json_path": None,
             "exports": {"pdf": params.get("generate_pdf", True), "json": params.get("save_json", True)},
-            "email_sent": False, "email_error": None,
+            "email_sent": False, "email_error": None, "extraction_version": 2,
         }
         catalog = load_catalog()
         candidates = {}

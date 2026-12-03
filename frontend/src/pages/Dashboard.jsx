@@ -366,8 +366,14 @@ export default function Dashboard({ scanOnly = false, reportOnly = false }) {
               original articles before relying on these offers.
             </p>
           )}
+          {!result.extraction_version && (
+            <p className="notice-banner">
+              This saved report uses the earlier extractor. Run a fresh scan to
+              apply the latest article filtering.
+            </p>
+          )}
           <ReportEditor
-            key={result.id}
+            key={`editor-${result.id}`}
             report={result}
             onSave={setResult}
             emailConfigured={capabilities?.email_configured}
@@ -440,7 +446,7 @@ export default function Dashboard({ scanOnly = false, reportOnly = false }) {
           </div>
           {reportTab === "categories" ? (
             <ResultSections
-              key={result.id}
+              key={`sections-${result.id}`}
               sections={result.sections}
               reportId={result.id}
             />

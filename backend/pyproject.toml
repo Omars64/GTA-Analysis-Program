@@ -1,6 +1,6 @@
 [project]
 name = "gta-weekly-intelligence"
-version = "3.2.0"
+version = "3.2.1"
 requires-python = ">=3.12,<3.14"
 dependencies = [
     "flask==3.0.0",

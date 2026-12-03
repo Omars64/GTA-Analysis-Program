@@ -24,4 +24,12 @@ class CoreTests(unittest.TestCase):
     def test_grounded_query(self):
         data={'sections':{'Podium Vehicle':[{'item':'Test Car','details':''}]},'vehicles':[]}
         self.assertIn('Test Car',answer_query('podium vehicle',data)['answer'])
+    def test_article_body_excludes_publisher_widgets_and_related_old_weeks(self):
+        html = '''<article><div class="post-entry"><h2>Podium Vehicle</h2><p>Pegassi Zentorno</p>
+        <aside><h3>Bonuses</h3><p>Unrelated sidebar claim</p></aside></div>
+        <section class="pug-author"><h2>Chris Melnyk</h2><p>Author biography</p></section>
+        <section class="pug-more"><h2>GTA Online Weekly Update October 8-14</h2><p>Old weekly offers</p></section>
+        <aside><h3>Most Popular</h3><p>Another story</p></aside></article>'''
+        rows = parse_weekly_soup(BeautifulSoup(html, 'html.parser'), 'https://example.com/current-week')
+        self.assertEqual([(row['category'], row['item']) for row in rows], [('Podium Vehicle', 'Pegassi Zentorno')])
 if __name__=='__main__': unittest.main()

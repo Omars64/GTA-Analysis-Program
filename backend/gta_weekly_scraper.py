@@ -504,13 +504,17 @@ def parse_weekly_soup(soup: BeautifulSoup, url: str) -> List[Dict[str, str]]:
     # Work on a copy: date and image extraction may reuse the fetched page.
     soup = BeautifulSoup(str(soup), "html.parser")
     content_root = (
-        soup.select_one(".entry-content, .post-content, [itemprop='articleBody']")
+        soup.select_one(".entry-content, .post-content, .post-entry, .article-content, .com-content-article__body, [itemprop='articleBody']")
         or soup.find("article")
         or soup.find("main")
         or soup.find(id=re.compile(r"(content|article|entry|main)", re.I))
         or soup.find(class_=re.compile(r"(content|article|entry|post|single-post)", re.I))
         or soup
     )
+    # Publishers may nest author cards, related articles and navigation inside
+    # their article shell. They are not weekly events even when they mention GTA.
+    for noise in content_root.select("aside, nav, footer, script, style, [role='navigation'], .widget, .related-posts, .related-articles, .author-box, .pug-author, .pug-more, .newsletter"):
+        noise.decompose()
 
     card_rows = []
     for card in content_root.select("li.gta-bonuses"):
