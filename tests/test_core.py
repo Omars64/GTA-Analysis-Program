@@ -32,4 +32,9 @@ class CoreTests(unittest.TestCase):
         <aside><h3>Most Popular</h3><p>Another story</p></aside></article>'''
         rows = parse_weekly_soup(BeautifulSoup(html, 'html.parser'), 'https://example.com/current-week')
         self.assertEqual([(row['category'], row['item']) for row in rows], [('Podium Vehicle', 'Pegassi Zentorno')])
+    def test_robbery_vehicle_and_prize_challenge_keep_their_sections(self):
+        html = '''<article><h2>Salvage Yard Robberies</h2><ul><li>The Podium Robbery: Benefactor Stirling GT</li></ul>
+        <h2>Prize Ride Challenge</h2><p>Place Top 3 for four consecutive days.</p></article>'''
+        rows = parse_weekly_soup(BeautifulSoup(html, 'html.parser'), 'https://example.com/week')
+        self.assertEqual([row['category'] for row in rows], ['Salvage Yard Robberies', 'Prize Ride Challenge'])
 if __name__=='__main__': unittest.main()

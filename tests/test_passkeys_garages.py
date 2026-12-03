@@ -179,3 +179,14 @@ class DeviceAndGarageTests(unittest.TestCase):
         self.assertEqual(normalized["dataset"]["week_start"], "2026-12-03")
         self.assertEqual(normalized["dataset"]["row_count"], 1)
         self.assertEqual(normalized["dataset"]["items"][0]["item"], "Current activity")
+
+    def test_conflicting_podium_claims_are_explicit(self):
+        def entry(name, host):
+            return {'source': {'url': 'https://' + host, 'provider': host, 'label': host},
+                    'week': ['2026-12-03', '2026-12-09'], 'images': [],
+                    'rows': [{'category': 'Podium Vehicle', 'item': name, 'details': ''}]}
+        state = {'phase': 'normalize', 'warnings': [], 'extracted': [entry('Everon', 'a.example'), entry('Grotti Itali GTO', 'b.example')]}
+        with patch('scan_pipeline.now_kw', return_value=datetime(2026, 12, 3, 14)):
+            normalized, _ = scan_pipeline.advance('conflict-test', state, {}, lambda *args: None, lambda: False)
+        self.assertTrue(any('different Podium Vehicle claims' in warning for warning in normalized['dataset']['warnings']))
+        self.assertEqual(len(normalized['dataset']['sections']['Podium Vehicle']), 2)

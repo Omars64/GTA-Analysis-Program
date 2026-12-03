@@ -21,7 +21,11 @@ export default function useScan() {
         } catch {
           /* Storage can be disabled. */
         }
-        if (lastId) {
+        const { data: active } = await api.get("/runs/active", {
+          signal: controller.signal,
+        });
+        if (active.id) setJob(active);
+        else if (lastId) {
           try {
             setJob(
               (
@@ -33,11 +37,6 @@ export default function useScan() {
           } catch (e) {
             if (e.response?.status !== 404) throw e;
           }
-        } else {
-          const { data } = await api.get("/runs/active", {
-            signal: controller.signal,
-          });
-          if (data.id) setJob(data);
         }
       } catch (e) {
         if (!controller.signal.aborted) setError(errorMessage(e));

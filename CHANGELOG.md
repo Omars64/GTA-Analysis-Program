@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.2 · 2026-12-03
+
+- Keep salvage-yard robbery vehicles and prize-ride challenges in their correct sections.
+- Explicitly flag conflicting podium or prize-ride claims across sources.
+- Resume the current active scan before restoring an older completed run on the same device.
+
 ## 3.2.1 · 2026-12-03
 
 - Fix repeated report controls after asynchronous report and capability updates by giving sibling report components distinct keys.

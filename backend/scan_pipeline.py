@@ -122,6 +122,10 @@ def advance(job_id, state, params, progress, cancel):
             if entry not in accepted:
                 state["warnings"].append(f"Skipped {entry['source']['provider']}: its week differs or could not be established.")
         rows = _merge_rows([(entry["source"], entry["rows"]) for entry in accepted])
+        for category in ("Podium Vehicle", "Prize Ride"):
+            claims = {vehicle_key(row["item"]) for row in rows if row["category"] == category}
+            if len(claims) > 1:
+                state["warnings"].append(f"Sources list different {category} claims for this update period. Compare the original sources before relying on a claim.")
         state["images"] = {entry["source"]["url"]: entry["images"] for entry in accepted}
         attach_report_media(rows, state["images"])
         verified = sum(row["verified"] for row in rows)

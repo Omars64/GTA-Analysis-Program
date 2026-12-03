@@ -60,8 +60,8 @@ SECTION_ALIASES = {
     "podium vehicle": "Podium Vehicle",
     "podium car": "Podium Vehicle",
     "podium": "Podium Vehicle",
+    "prize ride challenge": "Prize Ride Challenge",
     "prize ride": "Prize Ride",
-    "prize ride challenge": "Prize Ride",
     "ls car meet prize ride": "Prize Ride",
     "new vehicle": "New Vehicle",
     "free vehicle": "Free Vehicle",
@@ -112,6 +112,9 @@ SECTION_ALIASES = {
     "missions": "Missions",
     "heists": "Missions",
     "adversary modes": "Missions",
+    "salvage yard": "Salvage Yard Robberies",
+    "priority file": "Missions",
+    "heist primary targets": "Missions",
 }
 
 _KEYMAP = [
