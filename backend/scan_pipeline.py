@@ -12,6 +12,8 @@ from gta_weekly_scraper import (
 )
 from intelligence_engine import _merge_rows, _sections, _week_for_url, _write_pdf
 from vehicle_intelligence import collect_article_images, enrich_vehicles, looks_like_vehicle, load_catalog, vehicle_key
+from vehicle_directory import report_vehicle_images
+from report_media import attach_report_media
 from history_store import save_snapshot
 from sendMail import send_email_with_attachment
 from storage import cloud_mode, store
@@ -106,12 +108,22 @@ def advance(job_id, state, params, progress, cancel):
         if not extracted:
             raise ValueError("Sources were found, but no weekly rows could be extracted.")
         weeks = [entry["week"] for entry in extracted if entry["week"]]
-        week = max(weeks) if weeks else [d.date().isoformat() for d in gta_week_window_from_date(now_kw())]
+        today = now_kw().date().isoformat()
+        current_weeks = [week for week in weeks if week[0] <= today <= week[1]]
+        past_weeks = [week for week in weeks if week[0] <= today]
+        if current_weeks or past_weeks:
+            week = max(current_weeks or past_weeks)
+        elif weeks:
+            week = min(weeks)
+        else:
+            week = [d.date().isoformat() for d in gta_week_window_from_date(now_kw())]
         accepted = [entry for entry in extracted if entry["week"] == week or (not weeks and not entry["week"])]
         for entry in extracted:
             if entry not in accepted:
                 state["warnings"].append(f"Skipped {entry['source']['provider']}: its week differs or could not be established.")
         rows = _merge_rows([(entry["source"], entry["rows"]) for entry in accepted])
+        state["images"] = {entry["source"]["url"]: entry["images"] for entry in accepted}
+        attach_report_media(rows, state["images"])
         verified = sum(row["verified"] for row in rows)
         today = now_kw().date().isoformat()
         current = week[0] <= today <= week[1]
@@ -130,7 +142,6 @@ def advance(job_id, state, params, progress, cancel):
             "exports": {"pdf": params.get("generate_pdf", True), "json": params.get("save_json", True)},
             "email_sent": False, "email_error": None,
         }
-        state["images"] = {entry["source"]["url"]: entry["images"] for entry in accepted}
         catalog = load_catalog()
         candidates = {}
         for row in rows:
@@ -155,7 +166,7 @@ def advance(job_id, state, params, progress, cancel):
         return state, None
 
     if phase == "export":
-        data = state["dataset"]
+        data = report_vehicle_images(state["dataset"])
         data["stats"] = {
             "sources": len(data["sources"]), "items": data["row_count"], "verified": data["verified_count"],
             "vehicles": len(data["vehicles"]), "discounts": len(data["sections"].get("Discounts", [])),

@@ -1,107 +1,80 @@
-"""Cached GTA V/Online vehicle directory for the in-app vehicle browser.
-
-The directory stores names, manufacturers and links only. Detailed facts and
-images are still loaded on demand through vehicle_profiles.py so the app does
-not copy a third-party site's article text into its database.
-"""
+"""Model-keyed GTA V/Online catalog and photo candidates."""
 from __future__ import annotations
 
-import re
-import time
-from urllib.parse import urljoin
+import json
+from functools import lru_cache
+from pathlib import Path
+from urllib.parse import quote
+from vehicle_intelligence import _norm
 
-from network import fetch_context, get_soup
-from storage import store
-from vehicle_intelligence import MANUFACTURERS, _best_catalog_match, _norm, load_catalog
-from vehicle_profiles import BASE, BASES
-
-CACHE_KEY = "catalog"
-LOOKUP_VERSION = 1
-CACHE_TTL = 6 * 60 * 60
-
-
-def _manufacturer(name: str) -> str:
-    words = _norm(name).split()
-    if not words:
-        return "Other"
-    first = words[0]
-    known = {value.lower() for value in MANUFACTURERS}
-    return first.title() if first in known else (name.split()[0] if name.split() else "Other")
+DATA_SOURCE = "https://github.com/DurtyFree/gta-v-data-dumps"
+PHOTO_SOURCE = "https://github.com/MericcaN41/gta5carimages"
+PHOTO_BASE = "https://raw.githubusercontent.com/MericcaN41/gta5carimages/master/images/"
+CFX_SOURCE = "https://docs.fivem.net/docs/game-references/vehicle-references/vehicle-models/"
+CFX_PHOTO_BASE = "https://docs-backend.fivem.net/vehicles/"
+LOCAL_PHOTOS = {"adder", "jugular", "toreador", "zentorno"}
 
 
-def _seed_items():
-    items = []
-    for entry in load_catalog():
-        name = entry.get("name", "").strip()
-        if not name:
-            continue
-        items.append({
-            "id": entry.get("page_slug") or _norm(name).replace(" ", "-"),
-            "name": name,
-            "manufacturer": entry.get("manufacturer") or _manufacturer(name),
-            "vehicle_class": entry.get("vehicle_class"),
-            "price": entry.get("price"),
-            "image_url": entry.get("image_url"),
-            "source_url": urljoin(BASE, entry.get("page_slug", "")),
-        })
+@lru_cache(maxsize=1)
+def model_catalog():
+    path = Path(__file__).with_name("data") / "review_vehicles.json"
+    entries = json.loads(path.read_text(encoding="utf-8"))
+    items = {}
+    for model, name, maker, vehicle_class, seats, photo, cfx in entries:
+        label = f"{maker} {name}" if maker and not _norm(name).startswith(_norm(maker) + " ") else name
+        images = []
+        if model in LOCAL_PHOTOS:
+            images.append(f"/review/vehicles/{model}.png")
+        if cfx:
+            images.append(f"{CFX_PHOTO_BASE}{model}.webp")
+        if photo:
+            images.append(PHOTO_BASE + quote(photo))
+        items[model] = {
+            "id": model, "name": label, "model_name": name, "manufacturer": maker,
+            "vehicle_class": vehicle_class, "image_url": images[0] if images else None,
+            "image_urls": images, "seats": seats,
+        }
     return items
 
 
-def _parse_directory(soup):
-    catalog = load_catalog()
-    items, seen = [], set()
-    for link in soup.select("a[href]"):
-        href = urljoin(BASE, link.get("href", "")).split("?")[0].rstrip("/")
-        if not href.startswith(BASES):
-            continue
-        text = link.get("title") or link.get_text(" ", strip=True)
-        text = re.sub(r"\s+", " ", text or "").strip()
-        if not text or len(text) > 90 or _norm(text) in {"vehicle", "view", "read more"}:
-            continue
-        key = _norm(text)
-        if key in seen:
-            continue
-        match, _ = _best_catalog_match(text, catalog)
-        items.append({
-            "id": href.rsplit("/", 1)[-1],
-            "name": match.get("name") if match else text,
-            "manufacturer": (match or {}).get("manufacturer") or _manufacturer(text),
-            "vehicle_class": (match or {}).get("vehicle_class"),
-            "price": (match or {}).get("price"),
-            "image_url": (match or {}).get("image_url"),
-            "source_url": href,
-        })
-        seen.add(key)
-    return items
+@lru_cache(maxsize=1)
+def model_names():
+    index = {}
+    for item in model_catalog().values():
+        for name in {_norm(item["name"]), _norm(item["model_name"])}:
+            index.setdefault(name, []).append(item)
+    return index
 
 
-def get_directory(refresh=False):
-    cached = store.get("vehicle-directory", CACHE_KEY)
-    if cached and not refresh and cached.get("version") == LOOKUP_VERSION and time.time() - cached.get("checked_at", 0) < CACHE_TTL:
-        return cached
-    result = {"version": LOOKUP_VERSION, "checked_at": time.time(), "source_url": BASE, "items": _seed_items(), "stale": False}
-    try:
-        with fetch_context(timeout=12, budget=28):
-            items = _parse_directory(get_soup(BASE))
-        if len(items) >= len(result["items"]):
-            result["items"] = items
-    except Exception:
-        if cached and cached.get("items"):
-            result = {**cached, "stale": True}
-        else:
-            result["stale"] = True
-    store.put("vehicle-directory", CACHE_KEY, result)
-    return result
+def find_model(name):
+    matches = model_names().get(_norm(name), [])
+    return matches[0] if len(matches) == 1 else None
 
 
-def search_directory(query="", manufacturer="", refresh=False, limit=1000):
-    data = get_directory(refresh=refresh)
+def report_vehicle_images(report):
+    if not report or not report.get("vehicles"):
+        return report
+    vehicles = []
+    for item in report["vehicles"]:
+        match = find_model(item["name"])
+        if match and match["image_url"]:
+            item = {**item, "backup_image_urls": match["image_urls"]}
+        vehicles.append(item)
+    return {**report, "vehicles": vehicles}
+
+
+def search_directory(query="", manufacturer="", limit=24, page=1):
+    catalog = model_catalog()
     q = _norm(query)
     maker = _norm(manufacturer)
-    items = data.get("items", [])
+    items = catalog.values()
     if maker:
-        items = [item for item in items if _norm(item.get("manufacturer", "")) == maker]
+        items = [item for item in items if _norm(item["manufacturer"]) == maker]
     if q:
-        items = [item for item in items if q in _norm(item.get("name", "")) or q in _norm(item.get("manufacturer", ""))]
-    makers = sorted({item.get("manufacturer") for item in data.get("items", []) if item.get("manufacturer")}, key=str.casefold)
-    return {"items": items[:limit], "total": len(items), "manufacturers": makers, "source_url": data.get("source_url", BASE), "stale": bool(data.get("stale")), "checked_at": data.get("checked_at")}
+        items = [item for item in items if all(token in _norm(item["name"] + " " + item["id"]) for token in q.split())]
+    items = sorted(items, key=lambda row: (not row["image_url"], row["name"].casefold(), row["id"]))
+    makers = sorted({item["manufacturer"] for item in catalog.values() if item["manufacturer"]}, key=str.casefold)
+    start = (page - 1) * limit
+    return {"items": items[start:start + limit], "total": len(items), "manufacturers": makers,
+            "source_url": DATA_SOURCE, "photo_source_url": PHOTO_SOURCE, "cfx_source_url": CFX_SOURCE,
+            "page": page, "page_size": limit}

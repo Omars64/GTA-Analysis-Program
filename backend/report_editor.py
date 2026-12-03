@@ -24,6 +24,8 @@ def revise(data, payload):
                 raise ValueError('Each correction needs a category, item and details (maximum 2000 characters each).')
         if any(row.get(key, '') != edit[key] for key in ('item', 'details', 'category')):
             row.setdefault('original', {k: row.get(k) for k in ('item', 'details', 'category', 'confidence', 'verified')})
+            if row.get('item') != edit['item'] or row.get('category') != edit['category']:
+                row.pop('image_sources', None)
             row.update({k: edit[k] for k in ('item', 'details', 'category')})
             row.update(user_edited=True, verified=False, confidence=0)
     result['sections'] = _sections(result['items'])

@@ -1,20 +1,138 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [{ "path": "/api/cron/weekly-digest", "schedule": "0 8 * * 1" }],
+  "crons": [
+    {
+      "path": "/api/cron/weekly-digest",
+      "schedule": "0 8 * * 1"
+    }
+  ],
   "services": {
-    "web": { "root": "frontend", "rewrites": [{ "source": "/settings", "destination": "/index.html" }, { "source": "/history", "destination": "/index.html" }, { "source": "/vehicles", "destination": "/index.html" }, { "source": "/hub", "destination": "/index.html" }] },
+    "web": {
+      "root": "frontend",
+      "rewrites": [
+        {
+          "source": "/sign-in",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/workspace",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/settings",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/history",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/vehicles",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/hub",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/scan",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/garages",
+          "destination": "/index.html"
+        },
+        {
+          "source": "/device-sign-in",
+          "destination": "/index.html"
+        }
+      ]
+    },
     "api": {
       "root": "backend",
       "entrypoint": "pyproject.toml",
-      "functions": { "*.py": { "maxDuration": 300 } }
+      "functions": {
+        "*.py": {
+          "maxDuration": 300
+        }
+      }
     }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": { "service": "api" } },
-    { "source": "/settings", "destination": { "service": "web", "path": "/index.html" } },
-    { "source": "/history", "destination": { "service": "web", "path": "/index.html" } },
-    { "source": "/vehicles", "destination": { "service": "web", "path": "/index.html" } },
-    { "source": "/hub", "destination": { "service": "web", "path": "/index.html" } },
-    { "source": "/(.*)", "destination": { "service": "web" } }
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/sign-in",
+      "destination": {
+        "service": "web",
+        "path": "/index.html"
+      }
+    },
+    {
+      "source": "/workspace",
+      "destination": {
+        "service": "web",
+        "path": "/index.html"
+      }
+    },
+    {
+      "source": "/settings",
+      "destination": {
+        "service": "web",
+        "path": "/index.html"
+      }
+    },
+    {
+      "source": "/history",
+      "destination": {
+        "service": "web",
+        "path": "/index.html"
+      }
+    },
+    {
+      "source": "/vehicles",
+      "destination": {
+        "service": "web",
+        "path": "/index.html"
+      }
+    },
+    {
+      "source": "/hub",
+      "destination": {
+        "service": "web",
+        "path": "/index.html"
+      }
+    },
+    {
+      "source": "/scan",
+      "destination": {
+        "service": "web",
+        "path": "/index.html"
+      }
+    },
+    {
+      "source": "/garages",
+      "destination": {
+        "service": "web",
+        "path": "/index.html"
+      }
+    },
+    {
+      "source": "/device-sign-in",
+      "destination": {
+        "service": "web",
+        "path": "/index.html"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "web"
+      }
+    }
   ]
 }

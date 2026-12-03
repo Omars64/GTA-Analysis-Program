@@ -280,6 +280,8 @@ def run_intelligence_scan(*, manual_url=None, output_dir=None, send_email=False,
     _check_cancel(cancel)
     _emit(progress, "normalize", 58, "Normalizing source variants and building consensus…")
     rows = _merge_rows(source_rows)
+    from report_media import attach_report_media
+    attach_report_media(rows, source_images_by_url)
     _emit(progress, "verify", 67, f"Cross-validating {len(rows)} normalized weekly items…")
     verified = sum(1 for r in rows if r["verified"])
     overall = sum(r["confidence"] for r in rows) / max(1, len(rows))

@@ -105,6 +105,13 @@ SECTION_ALIASES = {
     "ls car meet test ride": "Test Rides",
     "gun van": "Gun Van",
     "new content": "New Content",
+    "businesses": "Businesses",
+    "business updates": "Businesses",
+    "properties": "Businesses",
+    "contact missions": "Missions",
+    "missions": "Missions",
+    "heists": "Missions",
+    "adversary modes": "Missions",
 }
 
 _KEYMAP = [
@@ -149,7 +156,7 @@ PRIORITY_ORDER = [
     "New Content", "New Vehicle", "Free Vehicle",
     "Podium Vehicle", "Prize Ride",
     "Luxury Autos", "Simeon's Showroom", "Dealership", "Test Rides",
-    "Bonuses", "Discounts",
+    "Bonuses", "Discounts", "Businesses", "Missions",
     "Time Trials", "Weekly Challenge", "Community Series",
     "Gun Van",
 ]

@@ -35,10 +35,13 @@ from network import validate_url
 from storage import cloud_mode, store
 from report_editor import revise
 from sendMail import send_email_with_attachment
-from vehicle_directory import search_directory
-from vehicle_profiles import get_profile
+from vehicle_directory import find_model, model_catalog, report_vehicle_images, search_directory
+import vehicle_profiles
 from workspace_features import get_workspace, save_workspace, weekly_plan
 from news import get_news
+from passkeys import install_passkeys
+from garages import install_garages
+from weekly_video import get_video
 import requests
 
 app = Flask(__name__)
@@ -70,6 +73,11 @@ def protect_api():
         if not same_origin and origin not in origins:
             return jsonify(error="Origin is not allowed."), 403
     if request.path in {"/api/health", "/api/session"} or request.method == "OPTIONS":
+        return
+    if request.path in {"/api/auth/passkeys/login/options", "/api/auth/passkeys/login/verify",
+                        "/api/auth/device/start", "/api/auth/device/claim"}:
+        if setup_missing():
+            return jsonify(error="Cloud setup is incomplete."), 503
         return
     if request.path == "/api/cron/weekly-digest":
         expected = os.getenv("CRON_SECRET")
@@ -126,7 +134,62 @@ def auth_session():
             return jsonify(error="Incorrect password."), 401
         session.clear()
         session["authenticated"] = True
+        session["auth_time"] = time.time()
+        session["auth_method"] = "password"
     return jsonify(authenticated=bool(session.get("authenticated") or not password), required=bool(password))
+
+
+install_passkeys(app, lambda: store, body)
+install_garages(app, lambda: store, body, get_workspace)
+
+
+@app.get("/api/plan/items")
+def saved_plan_items():
+    return jsonify(store.get("saved-plan", "private") or {"items": []})
+
+
+@app.post("/api/plan/items")
+def save_plan_item():
+    payload = body()
+    title, source = payload.get("title"), payload.get("source", "")
+    if not isinstance(title, str) or not 1 <= len(title.strip()) <= 160 or not isinstance(source, str) or len(source) > 100:
+        raise ValueError("Choose a plan item with a title of 1–160 characters.")
+    title = title.strip()
+    item_id = hashlib.sha256((title.casefold() + "|" + source).encode()).hexdigest()[:24]
+    def add(previous):
+        previous = previous or {"items": []}
+        if any(item["id"] == item_id for item in previous["items"]):
+            return previous
+        if len(previous["items"]) >= 200:
+            raise ValueError("Your plan can hold up to 200 items.")
+        return {"items": [*previous["items"], {"id": item_id, "title": title, "source": source, "done": False}]}
+    return jsonify(store.mutate("saved-plan", "private", add))
+
+
+@app.put("/api/plan/items/<item_id>")
+def update_plan_item(item_id):
+    done = flag(body(), "done")
+    def update(previous):
+        previous = previous or {"items": []}
+        if not any(item["id"] == item_id for item in previous["items"]):
+            raise ValueError("This plan item is unavailable.")
+        return {"items": [{**item, "done": done} if item["id"] == item_id else item for item in previous["items"]]}
+    return jsonify(store.mutate("saved-plan", "private", update))
+
+
+@app.get("/api/run-history")
+def run_history():
+    records = {row["id"]: {key: value for key, value in row.items() if key != "result"}
+               for row in list_history(200)}
+    for _, job in store.list("jobs", 200):
+        if not job:
+            continue
+        report = records.get(job["id"], {})
+        records[job["id"]] = {**report, "id": job["id"], "status": job["status"],
+            "stage": job.get("stage"), "progress": job.get("progress", 0),
+            "message": job.get("message"), "error": job.get("error"),
+            "created_at": job.get("created_at"), "has_report": bool(report)}
+    return jsonify(runs=sorted(records.values(), key=lambda row: row.get("created_at") or "", reverse=True))
 
 
 @app.get("/api/capabilities")
@@ -148,18 +211,41 @@ def _public_workspace(data):
 def vehicles():
     query = request.args.get("q", "")
     manufacturer = request.args.get("manufacturer", "")
-    refresh = request.args.get("refresh") == "1"
     if len(query) > 120 or len(manufacturer) > 80:
         raise ValueError("Vehicle search is too long.")
-    return jsonify(search_directory(query, manufacturer, refresh=refresh))
+    page = request.args.get("page", 1, type=int)
+    if not 1 <= page <= 10000:
+        raise ValueError("Choose a valid page.")
+    return jsonify(search_directory(query, manufacturer, page=page))
 
 
 @app.get("/api/vehicles/profile")
 def vehicle_catalog_profile():
+    model = request.args.get("model", "")
     name = request.args.get("name", "").strip()
+    if model:
+        item = model_catalog().get(model)
+        if not item:
+            return jsonify(error="Vehicle model not found."), 404
+        return jsonify(catalog_profile(item["name"], item))
     if not name or len(name) > 120:
         raise ValueError("Choose a vehicle from the directory.")
-    return jsonify(get_profile(name))
+    return jsonify(catalog_profile(name, find_model(name)))
+
+
+def catalog_profile(name, item=None):
+    profile = vehicle_profiles.get_profile(name)
+    if not item:
+        return profile
+    fields = {"Model ID": item["id"], "Vehicle Class": item["vehicle_class"]}
+    if item["manufacturer"]:
+        fields["Manufacturer"] = item["manufacturer"]
+    if item["seats"]:
+        fields["Seats"] = str(item["seats"])
+    images = [*item["image_urls"], *profile.get("image_urls", [])]
+    return {**profile, "name": name, "available": True, "fields": {**fields, **profile.get("fields", {})},
+            "image_urls": list(dict.fromkeys(images)),
+            "has_extended_specs": bool(profile.get("available"))}
 
 
 @app.get("/api/workspace")
@@ -196,7 +282,7 @@ def _send_workspace_digest(workspace):
         sent.append("email")
     webhook = notifications.get("discord_webhook")
     if notifications.get("discord_enabled") and webhook:
-        response = requests.post(webhook, json={"content": f"GTA Intelligence: the {report['week_start']}–{report['week_end']} report is ready. {request.host_url.rstrip('/')}/?snapshot={report['id']}"}, timeout=15)
+        response = requests.post(webhook, json={"content": f"GTA Intelligence: the {report['week_start']}–{report['week_end']} report is ready. {request.host_url.rstrip('/')}/workspace?snapshot={report['id']}"}, timeout=15)
         response.raise_for_status()
         sent.append("discord")
     return sent
@@ -367,7 +453,15 @@ def history_export(snapshot_id, kind):
 @app.get("/api/history/<snapshot_id>")
 def history_item(snapshot_id):
     data = get_snapshot(snapshot_id)
-    return (jsonify(data), 200) if data else (jsonify(error="Report not found"), 404)
+    return (jsonify(report_vehicle_images(data)), 200) if data else (jsonify(error="Report not found"), 404)
+
+
+@app.get("/api/history/<snapshot_id>/weekly-video")
+def report_weekly_video(snapshot_id):
+    data = get_snapshot(snapshot_id)
+    if not data:
+        return jsonify(error="Report not found"), 404
+    return jsonify(get_video(data, store))
 
 
 @app.get('/api/history/<snapshot_id>/vehicles/<int:index>')
@@ -376,8 +470,8 @@ def vehicle_profile(snapshot_id, index):
     vehicles = data.get('vehicles', []) if data else []
     if not 0 <= index < len(vehicles):
         return jsonify(error='Vehicle not found'), 404
-    from vehicle_profiles import get_profile
-    return jsonify(get_profile(vehicles[index]['name']))
+    name = vehicles[index]["name"]
+    return jsonify(catalog_profile(name, find_model(name)))
 
 
 @app.put('/api/history/<snapshot_id>')
@@ -385,7 +479,8 @@ def edit_report(snapshot_id):
     if not get_snapshot(snapshot_id):
         return jsonify(error='Report not found'), 404
     payload = body()
-    return jsonify(store.mutate('history', snapshot_id, lambda current: revise(current, payload)))
+    updated = store.mutate('history', snapshot_id, lambda current: revise(current, payload))
+    return jsonify(report_vehicle_images(updated))
 
 
 @app.post('/api/history/<snapshot_id>/email')

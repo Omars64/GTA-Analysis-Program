@@ -8,11 +8,27 @@ from bs4 import BeautifulSoup
 from knowledge_engine import answer_query
 from vehicle_intelligence import enrich_vehicles, looks_like_vehicle
 from vehicle_profiles import parse_profile, get_profile, BASES
-from vehicle_directory import _parse_directory
+from vehicle_directory import model_catalog, search_directory, report_vehicle_images
+from report_media import attach_report_media
 from workspace_features import weekly_plan
 
 
 class InterfaceContracts(unittest.TestCase):
+    def test_weekly_images_require_a_subject_label(self):
+        source = 'https://example.com/week'
+        rows = [
+            {'item': 'Acid Lab', 'source_urls': [source]},
+            {'item': 'Bunker', 'source_urls': [source]},
+            {'item': 'Pegassi Zentorno — 30% off', 'source_urls': [source]},
+        ]
+        attach_report_media(rows, {source: [
+            {'url': 'https://example.com/acid-lab.jpg', 'caption': 'Acid Lab', 'alt': ''},
+            {'url': 'https://example.com/banner.jpg', 'caption': '', 'alt': 'Weekly deals', 'text': 'Bunker'},
+        ]})
+        self.assertEqual(rows[0]['image_sources'][0]['url'], 'https://example.com/acid-lab.jpg')
+        self.assertNotIn('image_sources', rows[1])
+        self.assertEqual(rows[2]['image_sources'][0]['url'], '/review/vehicles/zentorno.png')
+
     def test_vehicle_photo_preferred_over_generic_social_card(self):
         soup = BeautifulSoup('''<title>Karin Woodlander | GTA 5 Online Vehicle Stats</title>
         <meta property="og:image" content="https://www.gtabase.com/images/resources/GTABase-Website-Card-2022.jpg">
@@ -48,9 +64,14 @@ class InterfaceContracts(unittest.TestCase):
         self.assertEqual([r['name'] for r in rows], ['Pfister Astron', 'Ocelot Jugular', 'Canis Kamacho'])
 
     def test_vehicle_directory_and_wishlist_plan(self):
-        soup = BeautifulSoup('<a href="/grand-theft-auto-v/vehicles/zentorno">Pegassi Zentorno</a><a href="/grand-theft-auto-v/vehicles/virtue">Ocelot Virtue</a>', 'html.parser')
-        items = _parse_directory(soup)
-        self.assertEqual([item['name'] for item in items], ['Pegassi Zentorno', 'Ocelot Virtue'])
+        self.assertGreater(len(model_catalog()), 900)
+        ocelot = search_directory('virtue', manufacturer='Ocelot')['items']
+        self.assertEqual([item['id'] for item in ocelot], ['virtue'])
+        self.assertIn('docs-backend.fivem.net/vehicles/virtue.webp', ocelot[0]['image_url'])
+        report = {'vehicles': [{'name': 'Pegassi Zentorno'}]}
+        self.assertEqual(report_vehicle_images(report)['vehicles'][0]['backup_image_urls'][0], '/review/vehicles/zentorno.png')
+        self.assertNotIn('backup_image_urls', report['vehicles'][0])
+        self.assertNotEqual(search_directory(page=1)['items'][0]['id'], search_directory(page=2)['items'][0]['id'])
         plan = weekly_plan({'wishlist': ['Zentorno'], 'businesses': [], 'available_hours': 4}, {'sections': {'Discounts': [{'item': 'Pegassi Zentorno', 'details': '40% off'}]}})
         self.assertTrue(any(task['title'] == 'Wishlist discount alert' for task in plan['tasks']))
 

@@ -1,37 +1,187 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import api, { exportUrl } from '../api/client.js'
-
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import api from "../api/client.js";
+import PageTitle from "../components/PageTitle.jsx";
+import Pagination from "../components/Pagination.jsx";
 export default function History() {
-  const [history, setHistory] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [retry, setRetry] = useState(0)
+  const [runs, setRuns] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const [page, setPage] = useState(1);
+  const [period, setPeriod] = useState("");
+  const [status, setStatus] = useState("");
+  const [selected, setSelected] = useState(null);
+  const dialog = useRef(null);
   useEffect(() => {
-    const controller = new AbortController()
-    setLoading(true); setError('')
-    api.get('/history?limit=200', { signal: controller.signal })
-      .then(r => setHistory(r.data.history || []))
-      .catch(e => { if (!controller.signal.aborted) setError(e.response?.data?.error || e.message) })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
-    return () => controller.abort()
-  }, [retry])
-  return <div className="dashboard-stack">
-    <section className="page-title"><span className="eyebrow">ARCHIVE</span><h2>Weekly intelligence history</h2><p>Open a saved report, explore its sources, or download its exports. Showing the latest 200 runs.</p></section>
-    {error && <div className="error-banner" role="alert">{error} <button onClick={() => setRetry(v => v + 1)}>Retry</button></div>}
-    <div className="history-grid">
-      {history.map(item => <article className="history-card glass-panel" key={item.id}>
-        <div className="history-date"><strong>{item.week_start}</strong><span>→</span><strong>{item.week_end}</strong></div>
-        <div className="history-stats"><span>{item.row_count} items</span><span>{item.vehicle_count} vehicles</span><span>{Math.round((item.confidence || 0) * 100)}% confidence</span></div>
-        <small>{item.created_at ? new Date(item.created_at).toLocaleString() : ''}</small>
-        <div className="export-actions">
-          <Link to={'/?snapshot=' + encodeURIComponent(item.id)}>VIEW REPORT</Link>
-          {(item.result?.exports?.pdf ?? item.result?.pdf_path) && <a href={exportUrl(item.id, 'pdf')}>PDF</a>}
-          {(item.result?.exports?.json ?? item.result?.json_path) && <a href={exportUrl(item.id, 'json')}>JSON</a>}
+    const controller = new AbortController();
+    setLoading(true);
+    setError("");
+    api
+      .get("/run-history", { signal: controller.signal })
+      .then(({ data }) => setRuns(data.runs))
+      .catch((error) => {
+        if (!controller.signal.aborted)
+          setError(
+            error.response?.data?.error || "Reports could not be loaded.",
+          );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [retry]);
+  useEffect(() => {
+    if (selected) dialog.current.showModal();
+  }, [selected]);
+  const week = (run) =>
+    run.week_start
+      ? run.week_start + " – " + run.week_end
+      : "No report generated";
+  const weeks = [...new Set(runs.filter((run) => run.week_start).map(week))];
+  const filtered = runs.filter(
+    (run) =>
+      (!period || week(run) === period) &&
+      (!status || (run.status || "completed") === status),
+  );
+  return (
+    <div className="dashboard-stack">
+      <PageTitle
+        title="Report library"
+        purpose="Each card is one run, identified by its date, outcome, and run ID. Open a completed report or inspect why a run ended. Page through five runs at a time."
+      >
+        <Link className="poc-primary" to="/scan">
+          New scan +
+        </Link>
+      </PageTitle>
+      <div className="poc-panel poc-filters">
+        <label>
+          Update week
+          <select
+            value={period}
+            onChange={(event) => {
+              setPeriod(event.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">All weeks</option>
+            {weeks.map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Outcome
+          <select
+            value={status}
+            onChange={(event) => {
+              setStatus(event.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">All outcomes</option>
+            {["completed", "failed", "cancelled", "queued", "running"].map(
+              (value) => (
+                <option key={value}>{value}</option>
+              ),
+            )}
+          </select>
+        </label>
+        <span>{filtered.length} runs</span>
+      </div>
+      {error && (
+        <p role="alert" className="error-banner">
+          {error}
+          <button onClick={() => setRetry((value) => value + 1)}>Retry</button>
+        </p>
+      )}
+      {loading && <p role="status">Loading report library…</p>}
+      <div className="poc-library">
+        {filtered.slice((page - 1) * 5, page * 5).map((run) => (
+          <article key={run.id} className="poc-panel poc-run-card">
+            <div>
+              <div className="poc-heading">
+                <h2>{week(run)}</h2>
+                <span
+                  className={
+                    "poc-status " + (run.status === "failed" ? "poc-amber" : "")
+                  }
+                >
+                  {run.status || "completed"}
+                </span>
+              </div>
+              <p>
+                Run {run.id.slice(0, 8)} ·{" "}
+                {run.created_at
+                  ? new Date(run.created_at).toLocaleString()
+                  : "Imported report"}
+              </p>
+              <small>
+                {run.has_report || !run.status
+                  ? `${run.row_count} report items`
+                  : run.message}
+              </small>
+            </div>
+            {run.has_report || !run.status ? (
+              <Link
+                className="poc-secondary"
+                to={"/workspace?snapshot=" + encodeURIComponent(run.id)}
+              >
+                Open report →
+              </Link>
+            ) : ["queued", "running"].includes(run.status) ? (
+              <Link className="poc-secondary" to="/scan">
+                Continue scan
+              </Link>
+            ) : (
+              <button onClick={() => setSelected(run)}>View run details</button>
+            )}
+          </article>
+        ))}
+      </div>
+      {!loading && !error && !filtered.length && (
+        <div className="poc-panel poc-empty">No runs match these filters.</div>
+      )}
+      <Pagination
+        page={page}
+        total={filtered.length}
+        size={5}
+        onChange={setPage}
+        label="Report library"
+      />
+      <p className="poc-end">End of report library page {page}</p>
+      <dialog
+        ref={dialog}
+        className="vehicle-dialog review-dialog"
+        aria-labelledby="run-dialog-title"
+        onClose={() => setSelected(null)}
+      >
+        <div className="vehicle-dialog-heading">
+          <h2 id="run-dialog-title">Run details</h2>
+          <button
+            autoFocus
+            aria-label="Close run details"
+            onClick={() => dialog.current.close()}
+          >
+            ×
+          </button>
         </div>
-      </article>)}
-      {loading && <div className="empty-state glass-panel" role="status">Loading archived reports…</div>}
-      {!loading && !error && !history.length && <div className="empty-state glass-panel">No archived runs yet. Run your first scan from the dashboard.</div>}
+        {selected && (
+          <>
+            <p>
+              Run {selected.id} · {selected.status}
+            </p>
+            <p>
+              {selected.error ||
+                selected.message ||
+                "This run ended before a report was generated."}
+            </p>
+            <Link className="poc-primary" to="/scan">
+              Start a new scan
+            </Link>
+          </>
+        )}
+      </dialog>
     </div>
-  </div>
+  );
 }

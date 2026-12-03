@@ -1,0 +1,98 @@
+:root[data-theme="gta6"] {
+  --night: #130e26;
+  --surface: #201833;
+  --edge: #4b3b5f;
+  --paper: #fff2f7;
+  --light-muted: #d0bfda;
+  --lime: #ffb2d3;
+  --warm: #ffca9a;
+  --hero-photo: url('/review/miami-dusk.png');
+  --spot: #72417c;
+  --floor: #302844;
+  --floor-line: #61476f;
+}
+
+:root[data-theme="gta5"] {
+  --hero-photo: url('/review/hillside.png');
+  --spot: #4b5847;
+  --floor: #30382d;
+  --floor-line: #515e4d;
+}
+
+.brand-logo, .signin-logo { object-fit: cover; border: 1px solid var(--edge); border-radius: 11px; }
+.brand-logo { flex-shrink: 0; }
+.signin-logo { display: block; margin-top: 20px; border-radius: 20px; }
+.public-hero { position: relative; isolation: isolate; background: var(--night); }
+.hero-scene, .hero-glow { pointer-events: none; position: absolute; inset: 0; }
+.hero-scene {
+  z-index: -2; background: var(--hero-photo) 63% center / cover no-repeat;
+  animation: coastal-drift 27s ease-in-out infinite alternate;
+}
+.hero-glow {
+  z-index: -1;
+  background: linear-gradient(90deg, #100b22eb, #130e267a 42%, transparent 86%),
+    linear-gradient(0deg, #130e2685, transparent 66%);
+  animation: coastal-light 20s ease-in-out infinite alternate;
+}
+[data-theme="gta5"] .hero-glow { background: linear-gradient(90deg, #0c100ce8, #0c100c80 45%, transparent); }
+.review-auth.app-shell { background: linear-gradient(#130e2675, #130e26ec), var(--night) var(--hero-photo) 65% center / cover; }
+.public-hero-copy { padding-bottom: clamp(58px, 6vw, 92px); }
+.motion-paused :is(.hero-scene,.hero-glow) { animation-play-state: paused; }
+.motion-control {
+  position: absolute; bottom: 14px; right: 14px; min-height: 36px;
+  background: #160e2bd9; color: #fff2f7; cursor: pointer;
+}
+@keyframes coastal-drift {
+  from { transform: scale(1.025) translateX(0); }
+  to { transform: scale(1.14) translateX(-2%); }
+}
+@keyframes coastal-light {
+  from { opacity: .98; }
+  to { opacity: .82; }
+}
+.settings-groups { display: grid; gap: 12px; }
+.settings-section label > :is(select,input,textarea) { margin-top: 7px; }
+.settings-section p { margin: 0; }
+.settings-section summary { font-size: 1rem; }
+.workspace-empty { display: block; }
+.category-items > li { min-height: 59px; }
+.row-label { display: flex; gap: 9px; align-items: center; min-width: 0; }
+.row-art { flex: 0 0 54px; width: 54px; border-radius: 6px; overflow: hidden; }
+.item-picture { aspect-ratio: 2 / 1; overflow: hidden; background: var(--night); }
+.missing-thumb { display: grid; height: 100%; place-items: center; font-size: .58rem; color: var(--light-muted); }
+.item-picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dialog-picture { border-radius: 12px; }
+.review-vehicle .vehicle-stage, .review-dialog .vehicle-stage, .item-picture.vehicle-stage {
+  display: flex; position: relative; isolation: isolate; align-items: end; justify-content: center;
+  padding: 8px 10px 8.5%; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 24%, var(--spot), transparent 75%), var(--night);
+}
+.vehicle-stage::before {
+  content: ""; z-index: -2; position: absolute; inset: 73% 0 0;
+  background: linear-gradient(180deg, var(--floor-line) 0, var(--floor) 4%, var(--night) 125%);
+}
+.review-vehicle .vehicle-stage::after, .review-dialog .vehicle-stage::after, .item-picture.vehicle-stage::after {
+  content: ""; display: block; z-index: -1; position: absolute; inset: auto 8% 9% 8%;
+  height: 12%; border-radius: 50%;
+  background: radial-gradient(ellipse, #080712c9, transparent 72%);
+}
+.review-vehicle .vehicle-stage img, .review-dialog .vehicle-stage img, .item-picture.vehicle-stage img {
+  width: auto; height: auto; max-width: 94%; max-height: 94%; object-fit: contain;
+  transform: translateY(var(--tire-offset, 0%));
+}
+.review-vehicle:hover .vehicle-stage img { transform: translateY(var(--tire-offset, 0%)); }
+.item-picture.vehicle-stage { padding: 4px 4% 7%; }
+.row-art.vehicle-stage { padding: 0 2px 3px; }
+.vehicle-stage .vehicle-placeholder { align-self: center; height: auto; }
+[data-theme="gta6"] .primary-btn:hover { background: #ffd0e4; }
+[data-theme="gta6"] .nav-tabs a.active, [data-theme="gta6"] .info-button:hover { background: #ffb2d31a; border-color: #ffb2d365; }
+[data-theme="gta6"] .progress-fill { background: linear-gradient(90deg, #ba85e6, #ffc19a); }
+
+@media (max-width: 560px) {
+  .hero-glow { background: linear-gradient(0deg, #130e26fa, #130e2640 85%); }
+  .hero-scene { background-position: 59% center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-scene, .hero-glow { animation: none !important; }
+  .motion-control { display: none; }
+}

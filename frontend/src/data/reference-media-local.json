@@ -1,0 +1,62 @@
+{
+  "Darnell Bros Garment Factory": {
+    "url": "/poc-media/reference-2.avif",
+    "source": "https://www.gtabase.com/gta-online/property-types/",
+    "original": "https://www.gtabase.com/images/jch-optimize/ng/images_gta-5_properties_money-fronts_resized_darnell-bros-garment-factory__320x180.avif"
+  },
+  "Money Fronts Businesses": {
+    "url": "/poc-media/reference-3.avif",
+    "source": "https://www.gtabase.com/gta-online/property-types/",
+    "original": "https://www.gtabase.com/images/jch-optimize/ng/igallery_gta-online-screens_resized_gtaonline-moneyfronts-1-360__320x180.avif"
+  },
+  "Simeon's Missions": {
+    "url": "/poc-media/reference-4.avif",
+    "source": "https://www.gtabase.com/gta-online/jobs/contact-missions/",
+    "original": "https://www.gtabase.com/images/jch-optimize/ng/images_gta-5_online-jobs_contact_resized_simeons-missions__320x200.avif"
+  },
+  "Operation Paper Trail": {
+    "url": "/poc-media/reference-5.avif",
+    "source": "https://www.gtabase.com/gta-online/jobs/contact-missions/",
+    "original": "https://www.gtabase.com/images/jch-optimize/ng/images_gta-5_online-jobs_contact_resized_operation-paper-trail__320x180.avif"
+  },
+  "Caracara": {
+    "url": "/poc-media/reference-6.webp",
+    "source": "https://docs.fivem.net/docs/game-references/vehicle-references/vehicle-models/",
+    "original": "https://docs-backend.fivem.net/vehicles/caracara.webp"
+  },
+  "Clique": {
+    "url": "/poc-media/reference-7.webp",
+    "source": "https://docs.fivem.net/docs/game-references/vehicle-references/vehicle-models/",
+    "original": "https://docs-backend.fivem.net/vehicles/clique.webp"
+  },
+  "Comet S2 Cabrio": {
+    "url": "/poc-media/reference-8.webp",
+    "source": "https://docs.fivem.net/docs/game-references/vehicle-references/vehicle-models/",
+    "original": "https://docs-backend.fivem.net/vehicles/comet7.webp"
+  },
+  "Cypher": {
+    "url": "/poc-media/reference-10.webp",
+    "source": "https://docs.fivem.net/docs/game-references/vehicle-references/vehicle-models/",
+    "original": "https://docs-backend.fivem.net/vehicles/driftcypher.webp"
+  },
+  "Itali GTB": {
+    "url": "/poc-media/reference-11.webp",
+    "source": "https://docs.fivem.net/docs/game-references/vehicle-references/vehicle-models/",
+    "original": "https://docs-backend.fivem.net/vehicles/italigtb.webp"
+  },
+  "Itali GTO": {
+    "url": "/poc-media/reference-12.webp",
+    "source": "https://docs.fivem.net/docs/game-references/vehicle-references/vehicle-models/",
+    "original": "https://docs-backend.fivem.net/vehicles/italigto.webp"
+  },
+  "Turreted Limo": {
+    "url": "/poc-media/reference-13.webp",
+    "source": "https://docs.fivem.net/docs/game-references/vehicle-references/vehicle-models/",
+    "original": "https://docs-backend.fivem.net/vehicles/limo2.webp"
+  },
+  "Raiden": {
+    "url": "/poc-media/reference-14.webp",
+    "source": "https://docs.fivem.net/docs/game-references/vehicle-references/vehicle-models/",
+    "original": "https://docs-backend.fivem.net/vehicles/raiden.webp"
+  }
+}

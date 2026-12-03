@@ -9,7 +9,7 @@ from vehicle_intelligence import vehicle_key, _norm, load_catalog, _best_catalog
 
 BASE = 'https://www.gtabase.com/grand-theft-auto-v/vehicles/'
 BASES = ('https://www.gtabase.com/vehicles/grand-theft-auto-v/', BASE)
-LOOKUP_VERSION = 3
+LOOKUP_VERSION = 4
 
 
 def parse_profile(soup, url, name):
@@ -55,7 +55,10 @@ def parse_profile(soup, url, name):
         if len(images) >= 5:
             break
     for meta in soup.select('meta[property="og:image"], meta[name="twitter:image"]'):
-        image = urljoin(url, meta.get('content', ''))
+        content = (meta.get('content') or '').strip()
+        if not content:
+            continue
+        image = urljoin(url, content)
         if image.startswith('https://') and '/images/resources/' not in image and image not in images:
             images.append(image)
     return {'name': name, 'source_url': url, 'fields': fields, 'performance': performance,

@@ -1,41 +1,78 @@
-import { NavLink } from 'react-router-dom'
-import { useContext, useEffect, useState } from 'react'
-import { AuthContext } from './AuthGate.jsx'
-import api from '../api/client.js'
-
+import { Link, NavLink, useLocation } from "react-router-dom";
+import { useContext, useEffect, useRef } from "react";
+import { AuthContext } from "./AuthGate.jsx";
+const links = [
+  ["/workspace", "Overview", "⌂"],
+  ["/history", "Reports", "▤"],
+  ["/vehicles", "Vehicles", "◇"],
+  ["/hub", "My plan", "✓"],
+  ["/settings", "Settings", "⚙"],
+];
 export default function Layout({ children }) {
-  const auth = useContext(AuthContext)
-  const [number, setNumber] = useState(5)
+  const auth = useContext(AuthContext);
+  const location = useLocation();
+  const main = useRef(null);
   useEffect(() => {
-    const refresh = () => api.get('/settings').then(r => setNumber(Math.min(6, Math.max(1, r.data.game_number || 5)))).catch(() => {})
-    refresh(); window.addEventListener('settings-updated', refresh)
-    return () => window.removeEventListener('settings-updated', refresh)
-  }, [])
-  const roman = 'X'.repeat(Math.floor(number / 10)) + ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'][number % 10]
+    window.scrollTo(0, 0);
+    main.current?.focus({ preventScroll: true });
+  }, [location.pathname, location.search]);
+  function current(path) {
+    if (path === "/vehicles" && location.pathname === "/garages") return "page";
+    if (
+      path === "/history" &&
+      (location.pathname === "/scan" || location.search.includes("snapshot="))
+    )
+      return "page";
+    return location.pathname === path && !location.search.includes("snapshot=")
+      ? "page"
+      : undefined;
+  }
+  const navigation = links.map(([path, name, icon]) => (
+    <Link key={path} to={path} aria-current={current(path)}>
+      <span aria-hidden="true">{icon}</span>
+      {name}
+    </Link>
+  ));
   return (
-    <div className="app-shell">
-      <div className="sky-glow" />
-      <div className="grid-horizon" />
-      <div className="scanlines" />
-      <header className="topbar glass-panel">
-        <div className="brand-lockup">
-          <div className="brand-mark" aria-label={`GTA ${number}`}><span>{roman}</span></div>
-          <div>
-            <div className="eyebrow">LOS SANTOS NETWORK // ONLINE</div>
-            <h1>GTA Intelligence</h1>
-          </div>
-        </div>
-        <nav className="nav-tabs">
-          <NavLink to="/" end>Dashboard</NavLink>
-          <NavLink to="/history">History</NavLink>
-          <NavLink to="/vehicles">Vehicles</NavLink>
-          <NavLink to="/hub">Intel Hub</NavLink>
+    <div className="poc-app production-workspace review-workspace">
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
+      <header className="poc-topbar">
+        <Link to="/workspace" className="poc-brand">
+          <img src="/icons/gta-intel-192.png" alt="" />
+          GTA Intel
+        </Link>
+        <span className="poc-top-label">GTA ONLINE INTELLIGENCE</span>
+        <div>
           <NavLink to="/settings">Settings</NavLink>
-          <button className="nav-signout" onClick={auth?.signOut} disabled={auth?.busy}>{auth?.busy ? 'Signing out…' : 'Sign out'}</button>
-        </nav>
+          <button onClick={auth?.signOut} disabled={auth?.busy}>
+            {auth?.busy ? "Signing out…" : "Sign out"}
+          </button>
+        </div>
       </header>
-      <main className="page-wrap">{auth?.error && <p className="error-banner" role="alert">{auth.error}</p>}{children}</main>
-      <footer className="footer">GTA Intelligence · source-backed analysis · unofficial fan project</footer>
+      <aside className="poc-sidebar">
+        <nav aria-label="Main navigation">{navigation}</nav>
+        <div className="poc-side-note">
+          GTA Intel
+          <br />
+          <small>Weekly analysis and intelligence</small>
+        </div>
+      </aside>
+      <main ref={main} tabIndex="-1" className="poc-main" id="main-content">
+        {auth?.error && (
+          <p className="error-banner" role="alert">
+            {auth.error}
+          </p>
+        )}
+        {children}
+        <footer className="poc-page-footer">
+          End of page<span>GTA Intel · by Omar Solanki</span>
+        </footer>
+      </main>
+      <nav className="poc-bottom-nav" aria-label="Mobile navigation">
+        {navigation}
+      </nav>
     </div>
-  )
+  );
 }

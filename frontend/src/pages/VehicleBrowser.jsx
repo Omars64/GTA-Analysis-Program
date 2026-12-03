@@ -1,56 +1,281 @@
-import { useEffect, useMemo, useState } from 'react'
-import api from '../api/client.js'
-import VehicleCard from '../components/VehicleCard.jsx'
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import api from "../api/client.js";
+import InfoDialog from "../components/InfoDialog.jsx";
+import VehicleCard from "../components/VehicleCard.jsx";
+import PageTitle from "../components/PageTitle.jsx";
+import {
+  vehiclePage,
+  withCatalogSpecs,
+  cfxReference,
+  archiveReference,
+} from "../catalog.js";
 
-function CompareRow({ label, profiles }) {
-  return <div className="compare-row"><strong>{label}</strong>{profiles.map(profile => <span key={profile.name}>{profile.fields?.[label] || profile.performance?.[label] || '—'}</span>)}</div>
-}
+const specs = [
+  "Model ID",
+  "Manufacturer",
+  "Vehicle Class",
+  "Seats",
+  "GTA Online Price",
+  "Top Speed",
+  "Speed",
+  "Handling",
+];
 
 export default function VehicleBrowser() {
-  const [query, setQuery] = useState('')
-  const [manufacturer, setManufacturer] = useState('')
-  const [data, setData] = useState({ items: [], manufacturers: [], total: 0 })
-  const [loading, setLoading] = useState(true)
-  const [refreshing, setRefreshing] = useState(false)
-  const [error, setError] = useState('')
-  const [selected, setSelected] = useState([])
-  const [profiles, setProfiles] = useState([])
-  const [compareBusy, setCompareBusy] = useState(false)
-
-  async function load(refresh = false) {
-    refresh ? setRefreshing(true) : setLoading(true); setError('')
+  const [query, setQuery] = useState("");
+  const [manufacturer, setManufacturer] = useState("");
+  const [page, setPage] = useState(1);
+  const data = useMemo(
+    () => vehiclePage(query, manufacturer, page),
+    [query, manufacturer, page],
+  );
+  const [error, setError] = useState("");
+  const [selected, setSelected] = useState([]);
+  const [profiles, setProfiles] = useState([]);
+  const [compareBusy, setCompareBusy] = useState(false);
+  const [savedMessage, setSavedMessage] = useState("");
+  async function saveToPlan(item) {
     try {
-      const { data: response } = await api.get('/vehicles', { params: { q: query, manufacturer, refresh: refresh ? 1 : 0 }, timeout: 40000 })
-      setData(response)
-    } catch (e) { setError(e.response?.data?.error || e.message) }
-    finally { setLoading(false); setRefreshing(false) }
+      await api.post("/plan/items", {
+        title: item.name,
+        source: "vehicle:" + item.id,
+      });
+      setSavedMessage(item.name + " saved to My plan.");
+    } catch (error) {
+      setError(error.response?.data?.error || "Could not save the vehicle.");
+    }
   }
-  useEffect(() => { const timer = setTimeout(() => load(), 250); return () => clearTimeout(timer) }, [query, manufacturer])
 
-  const selectedItems = useMemo(() => data.items.filter(item => selected.includes(item.id)), [data.items, selected])
   function toggle(item) {
-    setSelected(current => current.includes(item.id) ? current.filter(id => id !== item.id) : current.length < 3 ? [...current, item.id] : current)
+    setProfiles([]);
+    setSelected((current) =>
+      current.some((value) => value.id === item.id)
+        ? current.filter((value) => value.id !== item.id)
+        : [...current, item].slice(0, 3),
+    );
   }
+
   async function compare() {
-    setCompareBusy(true); setError('')
+    setCompareBusy(true);
+    setError("");
     try {
-      const values = await Promise.all(selectedItems.map(item => api.get('/vehicles/profile', { params: { name: item.name }, timeout: 35000 }).then(r => r.data)))
-      setProfiles(values)
-    } catch (e) { setError(e.response?.data?.error || 'Comparison details could not be loaded.') }
-    finally { setCompareBusy(false) }
+      const requests = selected.map((item) =>
+        api.get("/vehicles/profile", {
+          params: { model: item.id, name: item.name },
+          timeout: 20000,
+        }),
+      );
+      const results = await Promise.allSettled(requests);
+      setProfiles(
+        results.map((result, index) =>
+          withCatalogSpecs(result.value?.data || {}, selected[index]),
+        ),
+      );
+      if (results.some((result) => result.status === "rejected"))
+        setError(
+          "Some extended specs are unavailable. Catalog fields are still shown.",
+        );
+    } catch (e) {
+      setError(
+        e.response?.data?.error || "Comparison details could not be loaded.",
+      );
+    } finally {
+      setCompareBusy(false);
+    }
   }
-  return <div className="dashboard-stack">
-    <section className="page-title"><span className="eyebrow">GTA V // ONLINE DATABASE</span><h2>Vehicle browser</h2><p>Search every vehicle in the live directory by manufacturer or model. Open a card for sourced performance, price, features and durability details.</p></section>
-    <section className="glass-panel browser-controls">
-      <label>Search vehicle or manufacturer<input aria-label="Search vehicles" value={query} onChange={e => setQuery(e.target.value)} placeholder="Try Ocelot, Zentorno or Sentinel" /></label>
-      <label>Manufacturer<select aria-label="Filter by manufacturer" value={manufacturer} onChange={e => setManufacturer(e.target.value)}><option value="">All manufacturers</option>{data.manufacturers.map(name => <option key={name} value={name}>{name}</option>)}</select></label>
-      <button className="primary-btn" onClick={() => load(true)} disabled={refreshing}>{refreshing ? 'REFRESHING…' : 'REFRESH DIRECTORY'}</button>
-      <div className="browser-meta"><strong>{loading ? 'Loading directory…' : `${data.total || 0} vehicle${data.total === 1 ? '' : 's'}`}</strong><span>{data.stale ? 'Showing cached data; refresh will retry the source.' : 'Source-linked catalogue'}</span></div>
-    </section>
-    {error && <div className="error-banner" role="alert">{error}</div>}
-    {selected.length > 0 && <section className="glass-panel compare-toolbar"><div><span className="eyebrow">COMPARISON</span><strong>{selected.length} selected</strong><small>Choose up to three vehicles for a side-by-side view.</small></div><button className="primary-btn" onClick={compare} disabled={compareBusy}>{compareBusy ? 'LOADING…' : 'COMPARE SELECTED'}</button><button className="secondary-btn" onClick={() => { setSelected([]); setProfiles([]) }}>CLEAR</button></section>}
-    {profiles.length > 0 && <section className="glass-panel comparison"><div className="panel-heading"><div><span className="eyebrow">VEHICLE INTELLIGENCE</span><h3>Side-by-side comparison</h3></div><button className="secondary-btn" onClick={() => setProfiles([])}>Close</button></div><div className="compare-grid"><div className="compare-heading"><strong>SPECIFICATION</strong>{profiles.map(profile => <strong key={profile.name}>{profile.name}</strong>)}</div><CompareRow label="Manufacturer" profiles={profiles} /><CompareRow label="Vehicle Class" profiles={profiles} /><CompareRow label="GTA Online Price" profiles={profiles} /><CompareRow label="Top Speed" profiles={profiles} /><CompareRow label="Lap Time" profiles={profiles} /><CompareRow label="Speed" profiles={profiles} /><CompareRow label="Handling" profiles={profiles} /></div></section>}
-    {loading ? <div className="empty-state glass-panel">Loading the vehicle directory…</div> : data.items.length ? <div className="vehicle-grid browser-grid">{data.items.map(item => <div className="browser-card-wrap" key={item.id}><VehicleCard vehicle={{ ...item, category: item.vehicle_class || 'GTA V / Online', details: item.price ? `Listed price: ${item.price}` : 'Open for sourced specifications.', verified: false }} profileName={item.name} /><label className="compare-check"><input type="checkbox" checked={selected.includes(item.id)} onChange={() => toggle(item)} /> Compare</label></div>)}</div> : <div className="empty-state glass-panel">No matching vehicles. Try a model name, a manufacturer, or clear the filters.</div>}
-    <p className="source-caption">Directory and specifications: <a href={data.source_url || 'https://www.gtabase.com/grand-theft-auto-v/vehicles/'} target="_blank" rel="noreferrer">GTABase GTA V vehicles ↗</a>. GTA Intelligence links to the source and does not claim Rockstar affiliation.</p>
-  </div>
+
+  const pages = Math.max(1, Math.ceil(data.total / data.page_size));
+  return (
+    <div className="dashboard-stack">
+      <PageTitle
+        title="Vehicle directory"
+        purpose="Search a model or choose its manufacturer. Results are paginated. Open a vehicle for sourced specifications or select up to three to compare. Record owned variants in My garages."
+      >
+        <Link className="poc-secondary" to="/garages">
+          My garages →
+        </Link>
+      </PageTitle>
+      <section className="workspace-heading">
+        <InfoDialog
+          title="Vehicle catalog and photo sources"
+          label="About the vehicle directory"
+        >
+          <p>
+            Catalog photos match game model IDs. Additional specifications load
+            from GTABase when available.
+          </p>
+          <div className="source-list">
+            <a
+              href="https://github.com/DurtyFree/gta-v-data-dumps"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Vehicle catalog ↗
+            </a>
+            <a href={cfxReference} target="_blank" rel="noreferrer">
+              Cfx vehicle reference ↗
+            </a>
+            <a href={archiveReference} target="_blank" rel="noreferrer">
+              Vehicle photo archive ↗
+            </a>
+          </div>
+        </InfoDialog>
+      </section>
+      <div className="glass-panel directory-filters">
+        <label>
+          Search
+          <input
+            type="search"
+            aria-label="Search vehicles"
+            maxLength={120}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Try Zentorno or Ocelot"
+          />
+        </label>
+        <label>
+          Manufacturer
+          <select
+            aria-label="Filter by manufacturer"
+            value={manufacturer}
+            onChange={(e) => {
+              setManufacturer(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">All manufacturers</option>
+            {data.manufacturers.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span role="status">{`${data.total} result${data.total === 1 ? "" : "s"}`}</span>
+      </div>
+      {error && (
+        <p className="error-banner" role="alert">
+          {error}
+        </p>
+      )}
+      {savedMessage && (
+        <p className="notice-banner" role="status">
+          {savedMessage}
+        </p>
+      )}
+      {selected.length > 0 && (
+        <section className="glass-panel compare-toolbar">
+          <div>
+            <strong>{selected.map((item) => item.name).join(" · ")}</strong>
+            <small>{selected.length} of 3 selected</small>
+          </div>
+          <button
+            className="primary-btn"
+            disabled={compareBusy || selected.length < 2}
+            onClick={compare}
+          >
+            {compareBusy ? "Loading…" : "Compare"}
+          </button>
+          <button
+            className="secondary-btn"
+            disabled={compareBusy}
+            onClick={() => {
+              setSelected([]);
+              setProfiles([]);
+            }}
+          >
+            Clear selection
+          </button>
+        </section>
+      )}
+      {profiles.length > 0 && (
+        <section className="glass-panel comparison">
+          <div className="panel-heading">
+            <h3>Side-by-side comparison</h3>
+            <button className="secondary-btn" onClick={() => setProfiles([])}>
+              Close
+            </button>
+          </div>
+          <div className="compare-grid">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Specification</th>
+                  {profiles.map((profile, index) => (
+                    <th scope="col" key={selected[index].id}>
+                      {profile.name}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {specs.map((label) => (
+                  <tr key={label}>
+                    <th scope="row">{label}</th>
+                    {profiles.map((profile, index) => (
+                      <td key={selected[index].id}>
+                        {profile.fields?.[label] ??
+                          profile.performance?.[label] ??
+                          "—"}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+      {!data.items.length && (
+        <div className="empty-state glass-panel">No matching vehicles.</div>
+      )}
+      <div className="vehicle-grid browser-grid">
+        {data.items.map((item) => {
+          const checked = selected.some((vehicle) => vehicle.id === item.id);
+          return (
+            <div className="browser-card-wrap" key={item.id}>
+              <VehicleCard vehicle={item} profileName={item.name} />
+              <button className="text-button" onClick={() => saveToPlan(item)}>
+                + Save to My plan
+              </button>
+              <label className="compare-check">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={compareBusy || (!checked && selected.length === 3)}
+                  onChange={() => toggle(item)}
+                />{" "}
+                Compare <span className="sr-only">{item.name}</span>
+              </label>
+            </div>
+          );
+        })}
+      </div>
+      {pages > 1 && (
+        <nav className="directory-pagination" aria-label="Vehicle result pages">
+          <button
+            className="secondary-btn"
+            disabled={page === 1}
+            onClick={() => setPage((value) => value - 1)}
+          >
+            Previous
+          </button>
+          <span>
+            Page {page} of {pages}
+          </span>
+          <button
+            className="secondary-btn"
+            disabled={page >= pages}
+            onClick={() => setPage((value) => value + 1)}
+          >
+            Next
+          </button>
+        </nav>
+      )}
+    </div>
+  );
 }

@@ -108,7 +108,10 @@ def collect_article_images(url: str, timeout: int = 25):
                 continue
             alt = " ".join([img.get("alt", ""), img.get("title", "")]).strip()
             parent = img.parent.get_text(" ", strip=True)[:500] if img.parent else ""
-            images.append({"url": src, "text": f"{alt} {parent}".strip()})
+            figure = img.find_parent("figure")
+            caption = figure.find("figcaption") if figure else None
+            images.append({"url": src, "text": f"{alt} {parent}".strip(), "alt": alt[:300],
+                           "caption": caption.get_text(" ", strip=True)[:300] if caption else ""})
     except InterruptedError:
         raise
     except Exception:

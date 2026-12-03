@@ -1,0 +1,28 @@
+{
+  "pegassi zentorno": {
+    "name": "Pegassi Zentorno",
+    "source_url": "https://www.gtabase.com/grand-theft-auto-v/vehicles/pegassi-zentorno",
+    "available": true,
+    "fields": {
+      "GTA Online Price": "$725,000",
+      "Top Speed": "122.25 mph (196.74 km/h)",
+      "Lap Time": "1:00.878",
+      "Drive Train": "AWD",
+      "Gears": "6"
+    },
+    "performance": { "Speed": 85.31, "Acceleration": 88.75, "Braking": 33.33, "Handling": 80.30 }
+  },
+  "ocelot jugular": {
+    "name": "Ocelot Jugular",
+    "source_url": "https://www.gtabase.com/grand-theft-auto-v/vehicles/jugular",
+    "available": true,
+    "fields": {
+      "GTA Online Price": "$1,225,000",
+      "Top Speed": "125.00 mph (201.17 km/h)",
+      "Lap Time": "1:01.371",
+      "Drive Train": "AWD",
+      "Gears": "8"
+    },
+    "performance": { "Speed": 84.51, "Acceleration": 94.50, "Braking": 36.67, "Handling": 100.00 }
+  }
+}
